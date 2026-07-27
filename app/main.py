@@ -2,9 +2,8 @@ from fastapi import FastAPI, HTTPException, Request
 from pydantic import BaseModel, Field, field_validator
 from fastapi.templating import Jinja2Templates
 from fastapi.responses import HTMLResponse
-app = FastAPI()
 
-templates = Jinja2Templates(directory="templates")
+app = FastAPI()
 
 genres = {"sci-Fi", "action", "horror"}
 
@@ -29,13 +28,15 @@ class FilmModel(BaseModel):
         return v
 
 films = [
-    {"id": 1, "title": "Inception", "likes": 120, "dislikes": 15, "publish_year": 2010, "genre": "sci-Fi"},
+    {"id": 1, "title": "Inception", "likes": 120, "dislikes": 15, "publish_year": 2010, "genre": "sci-fi"},
     {"id": 2, "title": "The Dark Knight", "likes": 300, "dislikes": 20, "publish_year": 2008, "genre": "action"},
     {"id": 3, "title": "Saw", "likes": 250, "dislikes": 10, "publish_year": 2004, "genre": "horror"},
 ]
 
+templates = Jinja2Templates(directory="app/templates")
+
 @app.get("/", response_class=HTMLResponse)
-async def root():
+async def root(request: Request):
     total_count = len(films)
 
     most_liked = films[0]
@@ -48,19 +49,49 @@ async def root():
         if film["likes"] < most_disliked["likes"]:
             most_disliked = film
 
-    return f"""
-    <!DOCTYPE html>
-    <html>
-      <body>
-        <h1>Фильмы | панель администратора</h1>
+    return templates.TemplateResponse(
+        request,
+        "index.html",
+        {
+            "request": request,
+            "total_count": total_count,
+            "most_liked": most_liked["title"],
+            "most_disliked": most_disliked["title"]
+        }
+    )
 
-        <div>Всего в базе есть { total_count } фильмов</div>
-        <div>Самый популярный - { most_liked["title"] }</div>
-        <div>Самый непопулярный - { most_disliked['title'] }</div>
+@app.get("/catalog", response_class=HTMLResponse)
+async def list_films(request: Request):
+    return templates.TemplateResponse(
+            request,
+            "catalog.html",
+            {
+                "request": request,
+                "films": films
+            }
+    )
 
-      </body>
-    </html>
-    """
+@app.get("/catalog/{genre}", response_class=HTMLResponse)
+async def get_film_by_genre(request: Request, genre: str):
+    filtered_films = []
+    message = ""
+
+    for film in films:
+        if film["genre"] == genre:
+            filtered_films.append(film)
+
+    if not filtered_films:
+        message = "Запрашиваемые фильмы не найдены"
+
+    return templates.TemplateResponse(
+        request, 
+        "catalog.html",
+        {
+            "request": request,
+            "films": filtered_films,
+            "message": message
+        }
+    )
 
 @app.get("/api/films")
 def get_films():
