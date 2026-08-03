@@ -1,132 +1,48 @@
-from fastapi import FastAPI, HTTPException, Request
-from pydantic import BaseModel, Field, field_validator
-from fastapi.templating import Jinja2Templates
-from fastapi.responses import HTMLResponse
+
+from fastapi import FastAPI, Depends, HTTPException, status
+from sqlalchemy.orm import Session
+from typing import List
+
+from app import db, models, schemas, crud
 
 app = FastAPI()
 
-genres = {"sci-Fi", "action", "horror"}
+@app.post("/api/films", response_model=schemas.FilmResponse, status_code=status.HTTP_201_CREATED)
+def create_film(film: schemas.FilmCreate, db: Session = Depends(db.get_db)):
+    existing = db.query(models.Film).filter(models.Film.title == film.title).first()
 
-class FilmModel(BaseModel):
-    id: int
-    title: str = Field(..., min_length=1, max_length=25)
-    likes: int = Field(default=0, ge=0)
-    dislikes: int = Field(default=0, ge=0)
-    publish_year: int = Field(ge=1888)
-    genre: str 
-
-    @field_validator("title")
-    def title_not_null(cls, v):
-        if v.strip() == "":
-            raise ValueError("Title не должен быть пустым")
-        return v
+    if existing:
+        raise HTTPException(status_code=400, detail="Film with this title already exists")
     
-    @field_validator("genre")
-    def validate_genre(cls, v):
-        if v not in genres:
-            raise ValueError("Жанр не найден")
-        return v
+    return crud.create_film(db, film)
 
-films = [
-    {"id": 1, "title": "Inception", "likes": 120, "dislikes": 15, "publish_year": 2010, "genre": "sci-fi"},
-    {"id": 2, "title": "The Dark Knight", "likes": 300, "dislikes": 20, "publish_year": 2008, "genre": "action"},
-    {"id": 3, "title": "Saw", "likes": 250, "dislikes": 10, "publish_year": 2004, "genre": "horror"},
-]
+@app.get("/api/films", response_model=List[schemas.FilmResponse])
+def list_films(db: Session = Depends(db.get_db)):
+    return crud.list_films(db)
 
-templates = Jinja2Templates(directory="app/templates")
+@app.get("/api/films/{film_id}", response_model=schemas.FilmResponse)
+def get_film_by_id(film_id: int, db: Session = Depends(db.get_db)):
+    film = crud.get_film(db, film_id)
 
-@app.get("/", response_class=HTMLResponse)
-async def root(request: Request):
-    total_count = len(films)
-
-    most_liked = films[0]
-    most_disliked = films[0]
-
-    for film in films[1:]:
-        if film["likes"] > most_liked["likes"]:
-            most_liked = film
-
-        if film["likes"] < most_disliked["likes"]:
-            most_disliked = film
-
-    return templates.TemplateResponse(
-        request,
-        "index.html",
-        {
-            "request": request,
-            "total_count": total_count,
-            "most_liked": most_liked["title"],
-            "most_disliked": most_disliked["title"]
-        }
-    )
-
-@app.get("/catalog", response_class=HTMLResponse)
-async def list_films(request: Request):
-    return templates.TemplateResponse(
-            request,
-            "catalog.html",
-            {
-                "request": request,
-                "films": films
-            }
-    )
-
-@app.get("/catalog/{genre}", response_class=HTMLResponse)
-async def get_film_by_genre(request: Request, genre: str):
-    filtered_films = []
-    message = ""
-
-    for film in films:
-        if film["genre"] == genre:
-            filtered_films.append(film)
-
-    if not filtered_films:
-        message = "Запрашиваемые фильмы не найдены"
-
-    return templates.TemplateResponse(
-        request, 
-        "catalog.html",
-        {
-            "request": request,
-            "films": filtered_films,
-            "message": message
-        }
-    )
-
-@app.get("/api/films")
-def get_films():
-    return films
-
-@app.get("/api/films/{id}")
-def get_films_id(id: int):
-    for film in films:
-        if film["id"] == id:
-            return film
-
-@app.post("/api/films")
-def create_film(film: FilmModel):
-    for checkId in films:
-        if checkId["id"] == film.id:
-            raise HTTPException(status_code=400, detail="Такой ID уже существует")
-
-    films.append(film.model_dump())
+    if not film:
+        raise HTTPException(status_code=404, detail="Film not found")
     return film
 
-@app.patch("/api/films/{id}")
-def update_film(id: int, updated: FilmModel):
-    for checkId in films:
-        if checkId["id"] == updated.id:
-            raise HTTPException(status_code=400, detail="Такой ID уже существует")
-        
-    for i in range(len(films)):
-        if films[i]["id"] == id:
-            updated_film = updated.model_dump()
-            films[i] = updated_film
-            return films[i]
-    raise HTTPException(status_code=404, detail="Фильм не найден")
+@app.put("/api/films/{film_id}", response_model=schemas.FilmResponse)
+def update_film(
+    film_id: int,
+    film_update: schemas.FilmUpdate,
+    db: Session = Depends(db.get_db)
+):
+    updated_film = crud.update_film(db, film_id, film_update)
 
-@app.delete("/api/films/{id}")
-def delete_film(id: int):
-    for film in films:
-        if film["id"] == id:
-            return films.remove(film)
+    if not updated_film:
+        raise HTTPException(status_code=404, detail="Film not found")
+    return updated_film
+
+@app.delete("/api/films/{film_id}", status_code=status.HTTP_204_NO_CONTENT)
+def delete_film(film_id: int, db: Session = Depends(db.get_db)):
+    deleted = crud.delete_film(db, film_id)
+    
+    if not deleted:
+        raise HTTPException(status_code=404, detail="Film not found")
