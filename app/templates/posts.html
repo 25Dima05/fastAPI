@@ -1,0 +1,29 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Мой блог</title>
+    <link rel="stylesheet" href="/static/css/main.css">
+    <link rel="stylesheet" href="/static/css/posts.css">
+</head>
+<body>
+    <header class="site-header">
+        <h1>Мой блог</h1>
+        <a class="button" href="/publish_post">Опубликовать пост</a>
+    </header>
+
+    <main class="posts">
+        <!-- Здесь студент выводит опубликованные посты с помощью Jinja2. -->
+        <article class="post">
+            {% for post in published_posts %}
+            <h2>{{ post['title'] }}</h2>
+                
+            <p>{{ post['text'] }}</p>
+            {% endfor %}
+
+            <span class="status">Опубликован</span>
+        </article>
+    </main>
+</body>
+</html>

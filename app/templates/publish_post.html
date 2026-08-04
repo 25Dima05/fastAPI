@@ -1,0 +1,32 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Новый пост</title>
+    <link rel="stylesheet" href="/static/css/main.css">
+    <link rel="stylesheet" href="/static/css/pusblish_post.css">
+</head>
+<body>
+    <main class="card">
+        <h1>Публикация нового поста</h1>
+
+        <!-- Форма использует уже созданный маршрут POST /api/posts. -->
+        <form method="post" action="/api/posts">
+            <label for="title">Заголовок</label>
+            <input id="title" name="title" type="text" maxlength="255" required>
+
+            <label for="text">Текст поста</label>
+            <textarea id="text" name="text" required></textarea>
+
+            <label class="checkbox">
+                <input name="is_published" type="checkbox" checked>
+                Опубликовать сразу
+            </label>
+
+            <button type="submit">Сохранить пост</button>
+            <a class="link" href="/posts">К списку постов</a>
+        </form>
+    </main>
+</body>
+</html>
